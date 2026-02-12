@@ -1,0 +1,35 @@
+:root {
+  --bg-color: #FDFCF5;
+  --text-main: #2C2C2C;
+  --text-secondary: #5D5D5D;
+  --card-bg: #FFFFFF;
+  --border-color: #E2DDD5;
+  --accent-color: #8C7B6C;
+  --button-bg: #4A4036;
+  --button-text: #FFFFFF;
+  --font-family: 'Merriweather', 'Georgia', serif;
+}
+
+body {
+  font-family: var(--font-family);
+  background-color: var(--bg-color);
+  color: var(--text-main);
+  margin: 0;
+  display: flex;
+  place-items: center;
+  min-width: 320px;
+  min-height: 100vh;
+  line-height: 1.6;
+}
+
+#root {
+  width: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+input, button, textarea {
+  font-family: inherit;
+}

@@ -1,0 +1,278 @@
+{
+  "name": "seo-agent-assignment",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "seo-metadata-agent",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "33e2d862-af10-4c63-9dfe-a899f0b2254e",
+      "name": "Webhook",
+      "webhookId": "de066fdc-e4ba-4c89-929c-0f5782e8c8f1"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "redirect": {
+            "redirect": {}
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        72
+      ],
+      "id": "de54178d-df9c-41a5-b5ce-264599054a76",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "title",
+              "cssSelector": "title"
+            },
+            {
+              "key": "description",
+              "cssSelector": "meta[name=\"description\"]",
+              "returnValue": "attribute",
+              "attribute": "content"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "34c73364-624c-44fa-8031-5c263fd3cec6",
+      "name": "Extract Metadata",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        672,
+        72
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst results = [];\n\nfor (const item of items) {\n  // Get url + keyword from Validate Input node\n  const url = item.json.url ?? item.json.body?.url ?? \"\";\n  const keyword = item.json.keyword ?? item.json.body?.keyword ?? \"\";\n\n  if (!keyword) {\n    throw new Error(\"Keyword missing at diagnostics stage\");\n  }\n\n  const title = item.json.title || \"\";\n  const description = item.json.description || \"\";\n\n  const titleLength = title.length;\n  const descriptionLength = description.length;\n\n  const keywordLower = keyword.toLowerCase();\n  const titleLower = title.toLowerCase();\n  const descriptionLower = description.toLowerCase();\n\n  const keywordInTitle = titleLower.includes(keywordLower);\n  const keywordInDescription = descriptionLower.includes(keywordLower);\n\n  results.push({\n    json: {\n      url,\n      keyword,\n      current: {\n        title,\n        description,\n        titleLength,\n        descriptionLength,\n        keywordInTitle,\n        keywordInDescription\n      }\n    }\n  });\n}\n\nreturn results;\n"
+      },
+      "id": "bd2e84a2-4c3c-4b2b-9cb1-09261835e6c4",
+      "name": "Compute Diagnostics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get parsed LLM result\nconst raw = $input.first().json;\n\n// Unwrap variations safely\nlet suggestions;\n\nif (raw.variations) {\n  suggestions = raw.variations;\n} else if (raw.output?.variations) {\n  suggestions = raw.output.variations;\n} else {\n  throw new Error(\"Could not find variations in LLM output\");\n}\n\n// Get original metadata\nconst current = $node[\"Compute Diagnostics\"].json.current;\n\n// Return clean structure\nreturn [\n  {\n    json: {\n      current,\n      suggestions\n    }\n  }\n];\n"
+      },
+      "id": "a0d49e84-5384-480f-9434-5ad72da8c118",
+      "name": "Parse & Validate LLM Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1696,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        896,
+        0
+      ],
+      "id": "268533db-bec2-4aa9-a9a7-038cdf78fc74",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "text": "=You are an expert SEO specialist.\n\nAnalyze the metadata below and generate 3 improved SEO variations.\n\nURL: {{$json.url}}\n\nKeyword: {{$json.keyword}}\n\nCurrent Title: {{$json.current.title}}\nCurrent Description: {{$json.current.description}}\n\nDiagnostics:\n- Title length: {{$json.current.titleLength}}\n- Description length: {{$json.current.descriptionLength}}\n- Keyword in title: {{$json.current.keywordInTitle}}\n- Keyword in description: {{$json.current.keywordInDescription}}\n\nGenerate 3 improved metadata versions.\n\nFor each version provide:\nTitle:\nDescription:\nReason:\n",
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"variations\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"title\": { \"type\": \"string\" },\n          \"description\": { \"type\": \"string\" },\n          \"reasoning\": { \"type\": \"string\" }\n        },\n        \"required\": [\"title\", \"description\", \"reasoning\"]\n      },\n      \"minItems\": 3,\n      \"maxItems\": 3\n    }\n  },\n  \"required\": [\"variations\"]\n}\n",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        1344,
+        0
+      ],
+      "id": "c8295672-f331-465a-983b-9b6766901f0d",
+      "name": "Information Extractor"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nfor (const item of items) {\n  // Support both direct JSON and wrapped body\n  const payload = item.json.body ?? item.json;\n\n  const { url, keyword } = payload;\n\n  if (!url || typeof url !== \"string\") {\n    throw new Error(\"Missing or invalid 'url'\");\n  }\n\n  if (!keyword || typeof keyword !== \"string\") {\n    throw new Error(\"Missing or invalid 'keyword'\");\n  }\n\n  if (!url.startsWith(\"http\")) {\n    throw new Error(\"URL must start with http or https\");\n  }\n\n  // Normalize\n  item.json.url = url.trim();\n  item.json.keyword = keyword.trim().toLowerCase();\n}\n\nreturn items;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "6c2d1f63-eec4-47b1-ac3d-c0dda44c8a85",
+      "name": "URL Validation"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1416,
+        224
+      ],
+      "id": "a1a33e73-a397-4b39-8c9c-95e5cb4f2a24",
+      "name": "Generate SEO",
+      "credentials": {
+        "openAiApi": {
+          "id": "MevKspGWGt8a5whR",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "URL Validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Extract Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Metadata": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Compute Diagnostics": {
+      "main": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Compute Diagnostics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Information Extractor": {
+      "main": [
+        [
+          {
+            "node": "Parse & Validate LLM Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "URL Validation": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate SEO": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "bce02a28-6325-477e-a2e1-fc88bf342808",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4a5d4f1ec407ab74a9af342787a10e7f5ae90ea2b9eeb810748ffca1e2bd6fb9"
+  },
+  "id": "HjPultEdaNo5bBMl",
+  "tags": []
+}
