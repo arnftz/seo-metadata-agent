@@ -38,6 +38,8 @@ function App() {
       
       if (data.suggestions) {
         setResults(data.suggestions)
+      } else if (data.variations) {
+        setResults(data.variations)
       } else if (Array.isArray(data)) {
         setResults(data)
       }
